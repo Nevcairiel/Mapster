@@ -215,7 +215,24 @@ end
 
 function Mapster:SetPosition()
 	if not WorldMapFrame:IsMaximized() then
+		if InCombatLockdown() then
+			self.pendingPosition = true
+			self:RegisterEvent("PLAYER_REGEN_ENABLED", "ApplyPendingMapLayout")
+			return
+		end
 		LibWindow.RestorePosition(WorldMapFrame)
+	end
+end
+
+function Mapster:ApplyPendingMapLayout()
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	local pendingScale, pendingPosition = self.pendingScale, self.pendingPosition
+	self.pendingScale, self.pendingPosition = nil, nil
+	if pendingScale then
+		self:SetScale(pendingScale == "force")
+	end
+	if pendingPosition then
+		self:SetPosition()
 	end
 end
 
@@ -224,10 +241,15 @@ function Mapster:WorldMapFrame_OnShow()
 end
 
 function Mapster:SetScale(force)
-	if WorldMapFrame:IsMaximized() and WorldMapFrame:GetScale() ~= 1 then
-		WorldMapFrame:SetScale(1)
-	elseif not WorldMapFrame:IsMaximized() and (WorldMapFrame:GetScale() ~= db.scale or force) then
-		WorldMapFrame:SetScale(db.scale)
+	local maximized = WorldMapFrame:IsMaximized()
+	local scale = maximized and 1 or db.scale
+	if WorldMapFrame:GetScale() ~= scale or (not maximized and force) then
+		if InCombatLockdown() then
+			self.pendingScale = (force or self.pendingScale == "force") and "force" or true
+			self:RegisterEvent("PLAYER_REGEN_ENABLED", "ApplyPendingMapLayout")
+			return
+		end
+		WorldMapFrame:SetScale(scale)
 	end
 end
 
